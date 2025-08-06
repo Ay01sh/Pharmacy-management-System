@@ -1,0 +1,904 @@
+import mysql.connector as sql
+import datetime as dt
+username = input('Enter Username : ')
+passw = input('Enter Password : ')
+con = sql.connect(host='localhost',user=f'{username}',password=f'{passw}')
+#con# #=# #sql#.#connect#(#host#=#'#local#host#'#,#user#=#'#root#'#,#password#=#'#Ayush#@#137#'#)#
+print('''--------------------------------------------------------------------------
+|           WELCOME TO PHARMACY MANAGEMENT SYSTEM                        |
+--------------------------------------------------------------------------''')
+
+cur = con.cursor()
+
+#-----------------------------------------------------------------------------------------------------#
+
+def CreateDatabase():
+    cur.execute('DROP DATABASE IF EXISTS PHARMACY;')
+    q1 = 'CREATE DATABASE Pharmacy;'
+    q2 = 'USE Pharmacy;'
+    cur.execute(q1)
+    cur.execute(q2)
+
+    q6 = '''CREATE TABLE PRODUCT (
+        SNo INT AUTO_INCREMENT PRIMARY KEY,
+        prdct_name VARCHAR(255) UNIQUE,
+        prdct_id VARCHAR(50) UNIQUE,
+        sale FLOAT,
+        unit FLOAT NOT NULL,
+        quantity INT NOT NULL,
+        min_quantity INT,
+        comp_name VARCHAR(255) NOT NULL,
+        sup_id VARCHAR(50),
+        to_pur INT NOT NULL,
+        FOREIGN KEY (sup_id) REFERENCES SUPPLIER(sup_id)
+        );'''
+
+    q7 = '''CREATE TABLE PURCHASE (
+        SNo INT AUTO_INCREMENT PRIMARY KEY,
+        prdct_name VARCHAR(255),
+        prdct_id VARCHAR(50),
+        unit FLOAT NOT NULL,
+        quantity INT NOT NULL,
+        pur_date DATE NOT NULL,
+        sup_id VARCHAR(50),
+        cost FLOAT NOT NULL,
+        FOREIGN KEY (prdct_id) REFERENCES PRODUCT(prdct_id),
+        FOREIGN KEY (sup_id) REFERENCES SUPPLIER(sup_id)
+        );'''
+
+    q3 = '''CREATE TABLE CUSTOMER (
+        SNo INT AUTO_INCREMENT PRIMARY KEY,
+        customer_name VARCHAR(255) NOT NULL,
+        customer_id VARCHAR(50) UNIQUE NOT NULL,
+        customer_phone BIGINT NOT NULL,
+        customer_address VARCHAR(255) NOT NULL
+        );'''
+
+    q4 = '''CREATE TABLE SUPPLIER (
+    SNo INT AUTO_INCREMENT PRIMARY KEY,
+    sup_name VARCHAR(255) NOT NULL,
+    sup_id VARCHAR(50) UNIQUE NOT NULL,  
+    sup_city VARCHAR(255) NOT NULL,
+    sup_contact BIGINT NOT NULL,
+    sup_email VARCHAR(255) NOT NULL
+    );'''
+
+    q5 = '''CREATE TABLE SALES (
+        SNo INT AUTO_INCREMENT PRIMARY KEY,
+        prdct_name VARCHAR(255),
+        prdct_id VARCHAR(50),
+        sale FLOAT NOT NULL,
+        quantity INT NOT NULL,
+        sale_date DATE NOT NULL,
+        customer_id VARCHAR(50),
+        total FLOAT NOT NULL
+        );'''
+
+    q8 = '''CREATE TABLE INVOICES (
+        invoice_no INT AUTO_INCREMENT PRIMARY KEY,
+        customer_id VARCHAR(50),
+        total_amount DECIMAL(10, 2),
+        invoice_date DATE NOT NULL,
+        FOREIGN KEY (customer_id) REFERENCES CUSTOMER(customer_id)
+        );'''
+
+    q9 = ''' CREATE TABLE CART (
+        cart_no INT AUTO_INCREMENT PRIMARY KEY,
+        prdct_name VARCHAR(255),
+        sale DECIMAL(10, 2),
+        quantity INT NOT NULL,
+        date_s DATE NOT NULL,
+        customer_id VARCHAR(50),
+        FOREIGN KEY (prdct_name) REFERENCES PRODUCT(prdct_name),
+        FOREIGN KEY (customer_id) REFERENCES CUSTOMER(customer_id)
+        );'''
+
+    cur.execute(q3)
+    cur.execute(q4)
+    cur.execute(q5)
+    cur.execute(q6)
+    cur.execute(q7)
+    cur.execute(q8)
+    cur.execute(q9)
+    con.commit()
+    print('Database Setup Complete!')
+#-----------------------------------------------------------------------------------------------------#
+    
+#-----------------------------------------------------------------------------------------------------#
+#                                        PRODUCT MANAGEMENT                                           #
+#-----------------------------------------------------------------------------------------------------#
+def Add_Product():
+    cur.execute('USE Pharmacy;')
+    prdct_name = input("Enter product name: ")
+        #Check if product already exists
+    cur.execute(f"SELECT * FROM PRODUCT WHERE prdct_name = '{prdct_name};'")
+    if cur.fetchone():
+        print("Product already exists!")
+        return
+    prdct_id = input("Enter ID: ")
+    sale = float(input("Enter sale price: "))
+    unit = float(input("Enter MRP: "))
+    quantity = int(input("Enter quantity: "))
+    min_quantity = int(input("Enter min quantity to maintain: "))
+    comp_name = input("Enter company name: ")
+    sup_id = input("Enter supplier ID: ")
+
+        #Calculate cost and to_pur values
+    cost = unit * quantity
+    if quantity < min_quantity:
+        to_pur = min_quantity - quantity
+    else:
+        to_pur = 0
+
+        #Insert into product table
+    cur.execute(f"""INSERT INTO PRODUCT (prdct_name, prdct_id, sale, unit,
+                quantity, min_quantity, comp_name, sup_id, to_pur) 
+                VALUES ('{prdct_name}', '{prdct_id}', {sale}, {unit}, {quantity}, {min_quantity},
+                '{comp_name}', '{sup_id}', {to_pur});""")
+    con.commit()
+    print("Product added successfully!")
+
+def Add_Purchasing_Entry():
+    cur.execute('USE Pharmacy;')
+        #Insert into purchase table
+    pur_date = dt.date.today()
+    prdct_name = input("Enter product name : ")
+    prdct_id = input("Enter ID : ")
+    unit = float(input("Enter per purchasing price : "))
+    quan = int(input("Enter quantity : "))
+    sup_id = input("Enter supplier ID : ")
+    cost = float(input("Enter total purchasing price : "))
+    cur.execute(f"""INSERT INTO PURCHASE  (prdct_name, prdct_id, unit, quantity,pur_date,sup_id,cost)
+                VALUES ('{prdct_name}', '{prdct_id}', {unit}, {quan},'{pur_date}','{sup_id}',{cost});""")
+        #Updating quantity of Product
+    cur.execute(f"UPDATE PRODUCT SET quantity = quantity + {quan} WHERE prdct_name = '{prdct_name}';")
+        #Updating to purchase value
+    cur.execute(f"SELECT quantity,min_quantity FROM PRODUCT WHERE prdct_name = '{prdct_name}';")
+    a2z = cur.fetchone()
+    new_quan = a2z[0] ; min_quan = a2z[1]
+    if new_quan < min_quan:
+        to_pur = min_quan - new_quan
+    else:
+        to_pur = 0
+        cur.execute(f"UPDATE PRODUCT SET to_pur = {to_pur} WHERE prdct_name = '{prdct_name}';")
+    print('Purchasing entry added successfully!')
+    con.commit()
+
+def SEARCH_PRODUCT():
+    cur.execute('USE Pharmacy;')
+    prdct_name = input('Enter the product to search : ')
+        #Search for product in the database
+    cur.execute(f"SELECT * FROM PRODUCT WHERE prdct_name = '{prdct_name}';")
+    result = cur.fetchone()
+    if result:
+        print(' Name :', result[1], '\n', 'Quantity : ', result[5], '\n', 'Sale Price : ', result[3])
+        print(' Company Name :', result[7], '\n', 'Supplier ID : ', result[8], '\n')
+    else:
+        print('Product not found!')
+
+def UPDATE_PRODUCT():
+    cur.execute('USE Pharmacy;')
+    prdct_name = input('Enter the name of the product you want to modify : ')
+        #Search for product in the database
+    cur.execute(f"SELECT * FROM PRODUCT WHERE prdct_name = '{prdct_name}';")
+    result = cur.fetchone()
+    if result:
+        min_quan = result[6]
+    else:
+        print('Product not found!')
+        return
+
+    print('---------------------------------------------')
+    print('|1.To Update Cost price                     |')
+    print('---------------------------------------------')
+    print('|2.To Update Sale price                     |')
+    print('---------------------------------------------')
+    print('|3.To Update Supplier ID                    |')
+    print('---------------------------------------------')
+    choice = int(input('Enter Choice : '))
+
+    if choice == 1:
+        new_cost = float(input("Enter the new cost price : "))
+        cur.execute(f"UPDATE PRODUCT SET unit = {new_cost} WHERE prdct_name = '{prdct_name}';")
+    elif choice == 2:
+        new_sale = float(input("Enter the new sale price : "))
+        cur.execute(f"UPDATE PRODUCT SET sale = {new_sale} WHERE prdct_name = '{prdct_name}';")
+    elif choice == 3:
+        new_sup_id = input("Enter the new supplier ID : ")
+        cur.execute(f"UPDATE PRODUCT SET sup_id = '{new_sup_id}' WHERE prdct_name = '{prdct_name}';")
+    print('Product info updated successfully!')
+    con.commit()
+
+def PRODUCT_TO_BE_PURCHASED():
+    cur.execute('USE Pharmacy;')
+    cur.execute("SELECT * FROM PRODUCT WHERE to_pur > 0;")
+    results = cur.fetchall()
+    if not results:
+        print("No product to be purchased!\n")
+    else:
+        for row in results:
+            print(' Name : ', row[1], '\n', 'Quantity : ', row[5], '\n', 'Minimum Quantity : ', row[6], \
+                '\n', 'To be purchased : ', row[8], '\n', 'Supplier ID : ', row[7])
+           
+#-----------------------------------------------------------------------------------------------------#
+            
+#-----------------------------------------------------------------------------------------------------#
+#                                        CUSTOMER MANAGEMENT                                          #
+#-----------------------------------------------------------------------------------------------------#
+def NEW_CUSTOMER():
+    cur.execute('USE Pharmacy;')
+    cust_name = input('Enter the name of the customer : ') 
+    cust_phone = int(input('Enter the phone number of the customer : '))
+    cust_address = input('Enter the address : ')
+    cust_id = cust_name[0:2] + str(cust_phone)[::2] + str(cust_phone)[::-2]
+    cur.execute(f'''INSERT INTO CUSTOMER  (customer_name, customer_id, customer_phone, customer_address)
+                VALUES ('{cust_name}', '{cust_id}', {cust_phone}, '{cust_address}');''')
+    print('Customer added successfully!')
+    con.commit()
+
+def SEARCH_CUSTOMER():
+    cur.execute('USE Pharmacy;')
+    customer_name = input('Enter the name of the customer to search : ')
+        #Search for customer in the database
+    cur.execute(f"SELECT * FROM CUSTOMER WHERE customer_name = '{customer_name}';")
+    result = cur.fetchall()
+    if result:
+        for cus in result:
+            print(' Name : ', cus[1], '\n', 'Customer ID : ', cus[2])
+            print ( ' Phone : ', cus[3], '\n', 'Address : ', cus[4])
+    else:
+        print('Customer not found!')
+
+def UPDATE_CUSTOMER():
+    cur.execute('USE Pharmacy;')
+    customer_name = input('Enter the name of the customer you want to modify : ')
+    cid = input('Enter customer id : ')
+        #Search for customer in the database
+    cur.execute(f"""SELECT * FROM customer WHERE customer_name = '{customer_name}'
+                AND customer_id = '{cid}';""")
+    result = cur.fetchone()
+    if not result:
+        print('Customer not found!')
+        return
+    print('---------------------------------------------')
+    print('|1.To Update Name Of Customer               |')
+    print('---------------------------------------------')
+    print('|2.To Update Phone Number Of Customer       |')
+    print('---------------------------------------------')
+    print('|3.To Update Address Of Customer            |')
+    print('---------------------------------------------')
+    choice = int(input('Enter Choice : '))
+    if choice == 1:
+        new_name = input("Enter the new name : ")
+        cur.execute(f'''UPDATE customer SET customer_name = '{new_name}' 
+                    WHERE customer_name = '{customer_name}' AND customer_id = '{cid}';''')
+    elif choice == 2:
+        new_phone = input("Enter the new phone : ")
+        cust_id = customer_name[0:2] + str(new_phone)[::2] + str(new_phone)[::-2]
+        cur.execute(f'''UPDATE CUSTOMER SET customer_phone = {new_phone} 
+                    WHERE customer_name = '{customer_name}' AND customer_id = '{cid}';''')
+    elif choice == 3:
+        new_address = input("Enter the new address : ")
+        cur.execute(f'''UPDATE customer SET customer_address = '{new_address}' 
+                    WHERE customer_name = '{customer_name}' AND customer_id = '{cid}';''')
+    print('Customer info updated succefully!')
+    con.commit()
+
+#-----------------------------------------------------------------------------------------------------#
+
+#-----------------------------------------------------------------------------------------------------#
+#                                           SUPPLIER MANAGEMENT                                       #
+#-----------------------------------------------------------------------------------------------------#
+def NEW_SUPPLIER():
+    cur.execute('USE Pharmacy;')
+    supp_name = input('Enter the name of the supplier : ')
+    supp_phone = int(input('Enter the phone number of the supplier : '))
+    semail = input('Enter the E-mail of the supplier : ')
+    supp_city = input('Enter the city of the supplier : ')
+    supp_id = supp_name[0:2] + str(supp_phone)[::2] + str(supp_phone)[::-2]
+    cur.execute(f'''INSERT INTO SUPPLIER (sup_name, sup_id, sup_city, sup_contact, sup_email)
+                  VALUES ('{supp_name}', '{supp_id}', '{supp_city}', {supp_phone}, '{semail}');''')
+    print('Supplier added successfully!')
+    con.commit()
+
+def SEARCH_SUPPLIER():
+    cur.execute('USE Pharmacy;')
+    supplier_name = input('Enter the name of the supplier to search : ')
+        #Search for supplier in the database
+    cur.execute(f"SELECT * FROM SUPPLIER WHERE sup_name = '{supplier_name}';")
+    result = cur.fetchall()
+    if result:
+        for sup in result:
+            print(' Name : ', sup[1], '\n', 'Supplier ID : ', sup[2])
+            print(' Phone : ', sup[3], '\n', 'Address : ', sup[4])
+    else:
+        print('Supplier not found!')
+
+def UPDATE_SUPPLIER():
+    cur.execute('USE Pharmacy;')
+    supplier_name = input('Enter the name of the supplier you want to modify : ')
+    supplier_id = input('Enter the id of the supplier you want to modify : ')
+        #Search for supplier in the database
+    cur.execute(f"SELECT * FROM SUPPLIER WHERE sup_name = '{supplier_name}' and sup_id = '{supplier_id}';")
+    result = cur.fetchone()
+    if not result:
+        print('Supplier not found!')
+        return
+
+    print('---------------------------------------------')
+    print('|1.To Update Contact Number Of Supplier     |')
+    print('---------------------------------------------')
+    print('|2.To Update City Of Supplier               |')
+    print('---------------------------------------------')
+    print('|3.To Update E-Mail Of Supplier             |')
+    print('---------------------------------------------')
+    choice = int(input('Enter Choice : '))
+    if choice == 1:
+        new_phone = input("Enter the new contact number : ")
+        cur.execute(f'''UPDATE SUPPLIER SET sup_phone = {new_phone} 
+                    WHERE sup_name = '{supplier_name}'and sup_id = '{supplier_id}';''')
+    elif choice == 2:
+        new_city = input("Enter the new city : ")
+        cur.execute(f'''UPDATE SUPPLIER SET sup_city = '{new_city}' 
+                    WHERE sup_name = '{supplier_name}'and sup_id = '{supplier_id}';''')
+    elif choice == 3:
+        new_email = input("Enter the new email : ")
+        cur.execute(f'''UPDATE SUPPLIER SET sup_email = '{new_email}' 
+                    WHERE sup_name = '{supplier_name}'and sup_id = '{supplier_id}';''')
+    print("Supplier info updated successfully!")
+    con.commit()
+
+#-----------------------------------------------------------------------------------------------------#
+    
+#-----------------------------------------------------------------------------------------------------#
+#                                           REPORT MANAGEMENT                                         #
+#-----------------------------------------------------------------------------------------------------#
+def SALES_REPORT():
+    cur.execute('USE Pharmacy;')
+    cur.execute("SELECT * FROM SALES;")
+    results = cur.fetchall()
+    if not results:
+        print("No sales records found!\n")
+    else:
+        for row in results:
+            print(' Product Name :', row[1], '\n', 'Customer Id : ', row[6], '\n', 'Quantity : ', row[4], \
+                '\n', 'Total Amount : ', row[7], '\n', 'Date : ', row[5])
+
+def PURCHASE_REPORT():
+    cur.execute('USE Pharmacy;')
+    cur.execute("SELECT * FROM PURCHASE;")
+    results = cur.fetchall()
+    if not results:
+        print("No purchase records found!\n")
+    else:
+        for row in results:
+            print(' Product Name :', row[1], '\n', 'Supplier ID : ', row[6], '\n', 'Quantity : ', row[4], \
+                '\n', 'Total Cost : ', row[7], '\n', 'Date : ', row[5])
+
+def STOCK_REPORT():
+    cur.execute('USE Pharmacy;')
+    cur.execute("SELECT * FROM PRODUCT;")
+    results = cur.fetchall()
+    if not results:
+        print("No Product records found!\n")
+    else:
+        for row in results:
+            print(' Product Name :', row[1], '\n', 'Quantity : ', row[5], '\n', 'Unit Price : ', row[4], \
+                '\n', 'Minimum Quantity : ', row[6], '\n', 'Supplier ID : ', row[8], 'Company : ', row[7])
+            
+def DAY_SALE():
+    cur.execute('USE Pharmacy;')
+    date = input('Enter date in yyyy-mm-dd format : ')
+    cur.execute(f"SELECT * FROM SALES WHERE sale_date = '{date}';")
+    result = cur.fetchall()
+    if result:
+        print('-----------------Day\'s Sales-----------------')
+        count = 0
+        for r in result:
+            count += 1
+            print('Product Name : ', r[1])
+            print('Product Id : ', r[2])
+            print('Sale: ', r[3])
+            print('Quantity: ', r[4])
+            print('Total: ', r[7])
+            print('\n')
+        print('-----------------------------------------------')
+        print('Total sales for the day: ', count)
+        print('-----------------------------------------------')
+    else:
+        print('No sales found for the specified date!')
+
+def MONTH_SALE():
+    cur.execute('USE Pharmacy;')
+    month = input('Enter Month in mm format : ')
+    year = input('Enter Year in yyyy format : ')
+    cur.execute(f"""SELECT * FROM SALES WHERE MONTH(sale_date) = {month}
+                AND YEAR(sale_date) = {year};""")
+    result = cur.fetchall()
+    if result:
+        print('-----------------Month\'s Sales-----------------')
+        count = 0
+        for r in result:
+            count += 1
+            print('Product Name: ', r[1])
+            print('Product Id: ', r[2])
+            print('Sale: ', r[3])
+            print('Quantity: ', r[4])
+            print('Total: ', r[7])
+            print('\n')
+        print('-----------------------------------------------')
+        print('Total sales for the month: ', count)
+        print('-----------------------------------------------')
+    else:
+        print('No sales found for the specified month and year!')
+
+def DAY_PURCHASE():
+    cur.execute('USE Pharmacy;')
+    date = input('Enter date in yyyy-mm-dd format : ')
+    cur.execute(f"SELECT * FROM PURCHASE WHERE pur_date = '{date}';")
+    result = cur.fetchall()
+    if result:
+        print('-----------------Day\'s Purchase-----------------')
+        count = 0
+        for r in result:
+            count += 1
+            print('Product Name: ', r[1])
+            print('Product Id: ', r[2])
+            print('Purchase cost per item: ', r[3])
+            print('Quantity: ', r[4])
+            print('Total: ', r[7])
+            print('\n')
+        print('-----------------------------------------------')
+        print('Total Purchase cost for the day: ', count)
+        print('-----------------------------------------------')
+    else:
+        print('No purchases found for the specified date!')
+
+def MONTH_PURCHASE():
+    cur.execute('USE Pharmacy;')
+    month = input('Enter Month in mm format : ')
+    year = input('Enter Year in yyyy format : ')
+    cur.execute(f"""SELECT * FROM PURCHASE WHERE MONTH(pur_date) = {month}
+                AND YEAR(pur_date) = {year};""")
+    result = cur.fetchall()
+    if result:
+        print('-----------------Month\'s Purchase-----------------')
+        count = 0
+        for r in result:
+            count += 1
+            print('Product Name: ', r[1])
+            print('Product Id: ', r[2])
+            print('Purchase cost per item: ', r[3])
+            print('Quantity: ', r[4])
+            print('Total: ', r[7])
+            print('\n')
+        print('-----------------------------------------------')
+        print('Total Purchase cost for the month: ', count)
+        print('-----------------------------------------------')
+    else:
+        print('No purchases found for the specified month and year!')
+
+def PROFIT_REPORT():
+    cur.execute('USE Pharmacy;')
+    month = input('Enter Month in mm format : ')
+    year = input('Enter Year in yyyy format : ')   
+    cur.execute(f"""SELECT SUM(total) FROM SALES WHERE MONTH(sale_date) = {month}
+                AND YEAR(sale_date) = {year};""")
+    total_sales = cur.fetchone()
+    cur.execute(f"""SELECT SUM(cost) FROM PURCHASE WHERE MONTH(pur_date) = {month}
+                AND YEAR(pur_date) = {year};""")
+    total_purchase = cur.fetchone()
+    if total_sales and total_purchase:
+        if (total_sales[0] is None) or (total_purchase[0] is None):
+            print('No data found for the specified month and year!')
+        else:
+            profit = float(total_sales[0]) - float(total_purchase[0])
+            print("Profit for", month, "-", year, "is", profit)
+    else:
+        print('No data found for the specified month and year!')
+
+
+#-----------------------------------------------------------------------------------------------------#
+
+#-----------------------------------------------------------------------------------------------------#
+#                                           CART MANAGEMENT                                           #
+#-----------------------------------------------------------------------------------------------------#
+def ADD_TO_CART(prdct_name, quantity, cust_id):
+    cur.execute('USE Pharmacy;')
+    cur.execute(f"SELECT * FROM PRODUCT WHERE prdct_name = '{prdct_name}';")
+    item = cur.fetchone()
+    if not item:
+        print("Product not found!\n")
+        return
+    if item[5] < quantity:
+        print("Insufficient stock!\n")
+        return
+        #Insert the item into the cart
+    cur.execute(f'''INSERT INTO CART (prdct_name, sale, quantity, date_s, customer_id)
+                VALUES ('{prdct_name}', {item[3]}, {quantity},'{dt.date.today()}','{cust_id}');''')
+    print("Item added to cart successfully!\n")
+    con.commit()
+
+def VIEW_CART():
+    cur.execute('USE Pharmacy;')
+    cur.execute("SELECT * FROM CART;")
+    items = cur.fetchall()
+    if not items:
+        print("Cart is empty!\n")
+    else:
+        for item in items:
+            print(' Product Name :', item[1], '\n', 'Date : ', item[4])
+            print(' Quantity : ', item[3], '\n', 'Customer Id : ', item[5], '\n')
+
+def CLEAR_CART():
+    cur.execute('USE Pharmacy;')
+    cur.execute("DELETE FROM CART;")
+    con.commit()
+    print("Cart cleared successfully!\n")
+
+def DATA_SHIFT(customer_id):
+    cur.execute('USE Pharmacy;')
+    cur.execute(f"SELECT * FROM CART WHERE customer_id = '{customer_id}';")
+    items = cur.fetchall()
+    if not items:
+        print("Cart is empty! Cannot generate an invoice!\n")
+        return
+    total_amount = 0
+    for item in items:
+        total_amount += item[2] * item[3]
+            #Reduce quantity in the PRODUCT table
+        cur.execute(f"""UPDATE PRODUCT SET quantity = quantity - {item[3]}
+                    WHERE prdct_name = '{item[1]}';""")
+            #Add the sale record to the SALES table
+        cur.execute(f"SELECT * FROM PRODUCT WHERE prdct_name = '{item[1]}';")
+        data = cur.fetchone()
+        cur.execute(f"""INSERT INTO SALES (prdct_name, prdct_id, sale,
+                    quantity, sale_date, customer_id, total)
+                    VALUES ('{item[1]}', '{data[2]}', {data[3]}, {item[3]},
+                    '{item[4]}', '{customer_id}', {item[3]*item[2]});""")
+        #Clear the cart after generating the invoice
+    cur.execute(f"DELETE FROM CART WHERE customer_id = '{customer_id}';")
+        #Insert the invoice record into the INVOICES table
+    cur.execute(f"""INSERT INTO INVOICES (customer_id, total_amount, invoice_date)
+                VALUES ('{customer_id}', {total_amount}, '{dt.date.today()}');""")
+    con.commit()
+    print("Data shifted to SALES from CART successfully for the given Customer ID!\n")
+
+#-----------------------------------------------------------------------------------------------------#
+    
+#-----------------------------------------------------------------------------------------------------#
+#                                         INVOICING MANAGEMENT                                        #
+#-----------------------------------------------------------------------------------------------------#
+def GENERATE_INVOICE_FOR_CUSTOMER(customer_id):
+    cur.execute('USE Pharmacy;')
+    try:
+            #Fetch customer details
+        cur.execute(f'''SELECT customer_name, customer_phone, customer_address FROM CUSTOMER 
+                    WHERE customer_id = '{customer_id}';''')
+        customer_details = cur.fetchone()
+
+        if customer_details:
+                #Fetch customer's recent purchases
+            cur.execute(f"""
+                SELECT prdct_name, prdct_id, sale, quantity, sale_date, total
+                FROM SALES
+                WHERE customer_id = '{customer_id}'
+                ORDER BY sale_date DESC
+                LIMIT 5;""")
+            sales_records = cur.fetchall()
+            if sales_records:
+                    #Generate the invoice
+                print('\n')
+                print("------------------")
+                print("Customer Invoice")
+                print("------------------")
+                print(f"Customer Name: {customer_details[0]}")
+                print(f"Phone: {customer_details[1]}")
+                print(f"Address: {customer_details[2]}")
+                print("\nRecent Purchases:")
+                print("------------------")
+                print("Product Name | Product ID | Sale Price | Quantity | Sale Date | Total")
+                print("-------------|-------------|-----------|---------|----------|------")
+                tb = 0
+                for record in sales_records:
+                    tb += record[5]
+                    print(f'''{record[0]}    | {record[1]}        | {record[2]}    |''',end='')
+                    print(f'''{record[3]}      | {record[4]}      | {record[5]}''')
+                print("------------------")
+                print('Total Bill of',customer_details[0], '=', tb )
+                print("------------------")
+                print('\n','\n')
+            else:
+                print("No recent purchases found for the customer!")
+        else:
+            print("Customer not found!")
+
+    except sql.Error as err:
+        print(f"Error: {err}")
+
+def GENERATE_INVOICE_FOR_SUPPLIER(supplier_id):
+    cur.execute('USE Pharmacy;')
+    try:
+            #Fetch supplier details
+        cur.execute(f'''SELECT sup_name, sup_city, sup_contact, sup_email FROM SUPPLIER 
+                    WHERE sup_id ='{supplier_id}';''')
+        supplier_details = cur.fetchone()
+        if supplier_details:
+                #Fetch supplier's recent purchases
+            cur.execute(f"""
+                SELECT prdct_name, prdct_id, unit, quantity, pur_date, cost
+                FROM PURCHASE
+                WHERE sup_id = '{supplier_id}'
+                ORDER BY pur_date DESC
+                LIMIT 5;""")
+            purchase_records = cur.fetchall()
+
+            if purchase_records:
+                    #Generate the invoice
+                print('\n')
+                print("------------------")
+                print("Supplier Invoice")
+                print("------------------")
+                print(f"Supplier Name: {supplier_details[0]}")
+                print(f"City: {supplier_details[1]}")
+                print(f"Contact: {supplier_details[2]}")
+                print(f"Email: {supplier_details[3]}")
+                print("\nRecent Purchases:")
+                print("------------------")
+                print("Product Name | Product ID | Unit Price | Quantity | Purchase Date | Cost")
+                print("-------------|-------------|-----------|---------|---------------|------")
+                tb = 0
+                for record in purchase_records:
+                    tb += record[5]
+                    print(f'''{record[0]}   |  {record[1]}     |   {record[2]}    |''',end = '' )    
+                    print(f'''    {record[3]}     | {record[4]}     | {record[5]}''')
+                print("------------------")
+                print('Total Bill for',supplier_details[0], '=', tb )
+                print("------------------")
+                print('\n','\n')
+            else:
+                print("No recent purchases found for the supplier!")
+        else:
+            print("Supplier not found!")
+
+    except sql.Error as err:
+        print(f"Error: {err}")
+
+
+#-----------------------------------------------------------------------------------------------------#
+
+#-----------------------------------------------------------------------------------------------------#
+#                                         MAIN MENU                                                   #
+#-----------------------------------------------------------------------------------------------------#
+def PRODUCT_MENU():
+    p_menu_choice=0
+    while(p_menu_choice != 6):
+        print('---------------------------------------------')
+        print("|Enter 1 to Add Product                     |")
+        print('---------------------------------------------')
+        print('|Enter 2 to Search Product                  |')
+        print('---------------------------------------------')
+        print('|Enter 3 to Update Product Info             |')
+        print('---------------------------------------------') 
+        print('|Enter 4 for Products To Be Purchase List   |')
+        print('---------------------------------------------')
+        print('|Enter 5 to Add Purchased Data              |')
+        print('---------------------------------------------')
+        print('|Enter 6 to Return To Main Menu             |')
+        print('---------------------------------------------')
+        p_menu_choice=int(input("Enter Your Choice!\n"))
+        if(p_menu_choice==1):
+            Add_Product()
+        elif(p_menu_choice==2):
+            SEARCH_PRODUCT()
+        elif(p_menu_choice==3):
+            UPDATE_PRODUCT()
+        elif(p_menu_choice==4):
+            PRODUCT_TO_BE_PURCHASED()
+        elif(p_menu_choice==5):
+            Add_Purchasing_Entry()
+        elif(p_menu_choice==6):
+            break
+        else:
+            print("Invalid Input! Try Again!\n")
+
+def CUSTOMER_MENU():
+    c_menu_choice=0
+    while(c_menu_choice!=4):
+        print('----------------------------------')
+        print("|Enter 1 to Add New Customer     |")
+        print('----------------------------------')
+        print('|Enter 2 to Search Customer      |')
+        print('----------------------------------')
+        print('|Enter 3 to Update Customer Info |')
+        print('----------------------------------') 
+        print('|Enter 4 to Return To Main Menu  |')
+        print('----------------------------------')
+        c_menu_choice=int(input("Enter Your Choice!\n"))
+        if(c_menu_choice==1):
+           NEW_CUSTOMER()
+        elif(c_menu_choice==2):
+            SEARCH_CUSTOMER()
+        elif(c_menu_choice==3):
+            UPDATE_CUSTOMER()
+        elif(c_menu_choice==4):
+            break
+        else:
+            print("Invalid Input! Try Again!\n")
+
+def SUPPLIER_MENU():
+    s_menu_choice=0
+    while(s_menu_choice!=4):
+        print('----------------------------------')
+        print("|Enter 1 to Search Supplier      |")
+        print('----------------------------------')
+        print('|Enter 2 to Create New Supplier  |')
+        print('----------------------------------')
+        print('|Enter 3 to Update Supplier Info |')
+        print('----------------------------------') 
+        print('|Enter 4 to Return To Main Menu  |')
+        print('----------------------------------')
+        s_menu_choice=int(input("Enter Your Choice!\n"))
+        if(s_menu_choice==1):
+            SEARCH_SUPPLIER()
+        elif(s_menu_choice==2):
+            NEW_SUPPLIER()
+        elif(s_menu_choice==3):
+            UPDATE_SUPPLIER()
+        elif s_menu_choice==4:
+            break
+        else:
+            print("Invalid Input! Try Again!\n")
+
+def REPORT_MENU():
+    r_menu_choice=0
+    while(r_menu_choice!=9):
+        print('-----------------------------------')
+        print("|Enter 1 for Show Sales Report    |")
+        print('-----------------------------------')
+        print("|Enter 2 for Show Purchase Report |")
+        print('-----------------------------------')
+        print("|Enter 3 for Stock Report         |")
+        print('-----------------------------------')
+        print("|Enter 4 for Today/Day's Sale     |")
+        print('-----------------------------------')
+        print('|Enter 5 for Monthly Sale         |')
+        print('-----------------------------------')
+        print("|Enter 6 for Today/Day's Purchases|")
+        print('-----------------------------------') 
+        print("|Enter 7 for Monthly Purchases    |")
+        print('-----------------------------------')
+        print('|Enter 8 for Profit Report        |')
+        print('-----------------------------------')
+        print('|Enter 9 to Return To Main Menu   |')
+        print('-----------------------------------')
+    
+        r_menu_choice=int(input("Enter Your Choice!\n"))
+        if(r_menu_choice==1):
+            SALES_REPORT()
+        elif(r_menu_choice==2):
+            PURCHASE_REPORT()
+        elif(r_menu_choice==3):
+            STOCK_REPORT()
+        elif(r_menu_choice==4):
+            DAY_SALE()
+        elif(r_menu_choice==5):
+            MONTH_SALE()
+        elif(r_menu_choice==6):
+            DAY_PURCHASE()
+        elif(r_menu_choice==7):
+            MONTH_PURCHASE()
+        elif(r_menu_choice==8):
+            PROFIT_REPORT()
+        elif r_menu_choice==9:
+            break
+        else:
+            print("Invalid Input! Try Again!\n")
+
+def CARTING_MENU():
+    ca_menu_choice=0
+    while(ca_menu_choice != 4):
+        print('---------------------------------------------')
+        print("|Enter 1 to Add Cart/Sale Data              |")
+        print('---------------------------------------------')
+        print('|Enter 2 to View Cart                       |')
+        print('---------------------------------------------')
+        print('|Enter 3 to Shift Data To Sales And         |')
+        print('|                 Clear Cart                |')
+        print('---------------------------------------------')
+        print('|Enter 4 to Return To Main Menu             |')
+        print('---------------------------------------------')
+        ca_menu_choice=int(input("Enter Your Choice!\n"))
+        if(ca_menu_choice==1):
+            a = input('Enter Product name : ')
+            b = int(input('Enter quantity : '))
+            c = input('Enter customer id : ')
+            ADD_TO_CART(a,b,c)
+        elif(ca_menu_choice==2):
+            VIEW_CART()
+        elif(ca_menu_choice==3):
+            z = input('Enter customer id : ')
+            DATA_SHIFT(z)
+        elif ca_menu_choice==4:
+            break
+        else:
+            print("Invalid Input! Try Again!\n")
+
+def INVOICING_MENU():
+    i_menu_choice=0
+    while(i_menu_choice!=3):
+        print('---------------------------------')
+        print("|Enter 1 for Supplier Invoice   |")
+        print('---------------------------------')
+        print('|Enter 2 for Customer Invoice   |')
+        print('---------------------------------')
+        print("|Enter 3 to Return To Main Menu |")
+        print('---------------------------------') 
+        i_menu_choice=int(input("Enter Your Choice!\n"))
+        if(i_menu_choice==1):
+            sup_id = input('Enter supplier id : ')
+            GENERATE_INVOICE_FOR_SUPPLIER(sup_id)
+        elif(i_menu_choice==2):
+            cus_id = input('Enter customer id : ')
+            GENERATE_INVOICE_FOR_CUSTOMER(cus_id)
+        elif i_menu_choice==3:
+            break
+        else:
+            print("Invalid Input! Try Again!\n")
+
+#-----------------------------------------------------------------------------------------------------#
+            
+#-----------------------------------------------------------------------------------------------------#
+#                                              INDEX                                                  #
+#-----------------------------------------------------------------------------------------------------#
+def INDEX():
+    menu_choice=0
+    while menu_choice != 8:
+        print('-----------------------------')
+        print("|Enter 1 to Set Up Database |")
+        print('-----------------------------')
+        print("|Enter 2 for Producting Menu|")
+        print('-----------------------------')
+        print('|Enter 3 for Customer Menu  |')
+        print('-----------------------------')
+        print('|Enter 4 for Supplier Menu  |')
+        print('-----------------------------') 
+        print('|Enter 5 for Report Menu    |')
+        print('-----------------------------')
+        print('|Enter 6 for Cart Menu      |')
+        print('-----------------------------')
+        print('|Enter 7 for Invoicing Menu |')
+        print('-----------------------------')
+        print('|Enter 8 to Exit Program    |')
+        print('-----------------------------')
+        menu_choice=int(input("Enter Your Choice\n"))
+        if menu_choice==1:
+            x = input('Are you sure?! ENTER y or n : ')
+            if x == 'y':
+                CreateDatabase()
+            else:
+                menu_choice = 0
+        elif menu_choice==2:
+            PRODUCT_MENU()
+        elif menu_choice==3:
+            CUSTOMER_MENU()
+        elif menu_choice==4:
+            SUPPLIER_MENU()
+        elif menu_choice==5:
+            REPORT_MENU()
+        elif menu_choice==6:
+            CARTING_MENU()
+        elif menu_choice==7:
+            INVOICING_MENU()
+        elif menu_choice==8:
+            break
+        else:
+            print("Invalid Input! Try Again! \n")
+
+
+
+#-----------------------------------------------------------------------------------------------------#
+
+INDEX()
+
+# ~Ay01sh
